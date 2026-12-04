@@ -431,7 +431,7 @@
         if (code === 'and1') { var f1 = addEv({ team: 'us', type: 'FD', player_id: src.player_id, linked_cid: src.cid });
           addEv({ team: 'opp', type: 'PF', player_id: null, linked_cid: f1, tag: 'auto' }); }
         btSet({ state: 'line', shooter: src.player_id, holder: null, ftTotal: code === 'and1' ? 1 : 2, ftDone: 0, shot: null, lineSrc: null }); });
-      return toast(plabel(src.player_id) + ' to the line');
+      return toast(plabel(src.player_id) + ' to the line' + (code === 'and1' ? btFoulClock() : ''));
     }
     if (b.state === 'line') {
       if (/^ftn[123]$/.test(code)) { btDo(function () { btSet({ ftTotal: Math.max(Number(code[3]), b.ftDone || 0) }); }); return; }
@@ -454,7 +454,7 @@
       btDo(function () { var c = addEv({ team: 'us', type: 'TO', player_id: h, tag: kind });
         if (kind === 'offfoul') addEv({ team: 'us', type: 'PF', player_id: h, linked_cid: c, tag: 'auto' });
         btSet({ state: 'wait', holder: null }); });
-      return toast(plabel(h) + ' - turnover (' + TO_LBL[kind] + ')');
+      return toast(plabel(h) + ' - turnover (' + TO_LBL[kind] + ')' + (kind === 'offfoul' ? btFoulClock() : ''));
     }
     if (code === 'held') { btDo(function () { btSet({ state: 'held', heldBack: b.state, heldBy: h || null }); }); return; }
     if (b.state === 'held') {                               // held ball: possession follows the arrow; not a turnover
@@ -466,7 +466,7 @@
         return toast('Held ball - ' + tname(tm) + ' ball (arrow)');
       }
     }
-    if (code === 'rebfoul') { btDo(function () { btSet({ state: 'rfwho', rfBack: b.state, holder: null }); }); return; }
+    if (code === 'rebfoul') { btDo(function () { btSet({ state: 'rfwho', rfBack: b.state, holder: null }); }); var rc = btFoulClock(); if (rc) toast('Foul' + rc); return; }
     if (b.state === 'rfwho' && code === 'pickcancel') { btDo(function () { btSet({ state: b.rfBack || 'wait' }); }); return; }
     if (b.state === 'line' && code === 'lineinb') { btDo(function () { btSet({ state: 'inbound', lineSrc: null }); }); return toast('Not in the bonus: our inbound'); }
     if (code === 'inbpick' || code === 'inbviol') { btDo(function () { btSet({ state: 'inbwho', inbMode: code === 'inbviol' ? 'viol' : 'pick', holder: null }); }); return; }
@@ -504,6 +504,12 @@
         if (quick) addEv({ team: 'us', type: made ? 'AST' : 'AST_ATT', player_id: b.passFrom, linked_cid: c, tag: 'auto' });
         btSet(made ? { state: 'wait', holder: null } : { state: 'reb', holder: null, shot: c }); return;
       }
+      if (code === 'a2' || code === 'a3') {                  // made shot + fouled: count the basket, then 1 free throw
+        var ac = addEv({ team: 'us', type: 'FG', player_id: h, points: Number(code[1]), made: 1 });
+        if (quick) addEv({ team: 'us', type: 'AST', player_id: b.passFrom, linked_cid: ac, tag: 'auto' });
+        var af = addEv({ team: 'us', type: 'FD', player_id: h, linked_cid: ac }); addEv({ team: 'opp', type: 'PF', player_id: null, linked_cid: af, tag: 'auto' });
+        btSet({ state: 'line', shooter: h, holder: null, ftTotal: 1, ftDone: 0, shot: null, lineSrc: null }); return;
+      }
       if (code === 'to') { addEv({ team: 'us', type: 'TO', player_id: h }); btSet({ state: 'wait', holder: null }); return; }
       if (code === 'fds' || code === 'fdn') {
         var f = addEv({ team: 'us', type: 'FD', player_id: h }); addEv({ team: 'opp', type: 'PF', player_id: null, linked_cid: f, tag: 'auto' });
@@ -512,7 +518,8 @@
     });
     toast(plabel(h) + ' - ' + ({ drive: 'drives', post: 'posts up', paint: 'catch in the paint', screen: 'uses a ball screen',
       adv: 'dribbles over half court', long: 'long pass (last pass)', '2m': 'made 2', '3m': 'made 3', '2x': 'missed 2', '3x': 'missed 3',
-      to: 'turnover', fds: 'fouled shooting', fdn: 'fouled' }[code] || code));
+      to: 'turnover', fds: 'fouled shooting', fdn: 'fouled', a2: 'made 2 + fouled, 1 FT', a3: 'made 3 + fouled, 1 FT' }[code] || code) +
+      (/^(fds|fdn|a2|a3)$/.test(code) ? btFoulClock() : ''));
   }
   var TO_LBL = { stripped: 'stripped / lost dribble', badpass: 'bad pass out of bounds', travel: 'travel', dribble: 'double dribble / carry',
     offfoul: 'offensive foul / charge', violation: '3-sec / 5-sec / 10-sec / backcourt', shotclock: 'shot clock violation', oob: 'stepped out of bounds', other: 'other' };
@@ -550,6 +557,8 @@
     else toast(pi.label + ': ' + tname('us') + ' ' + score('us') + ', ' + tname('opp') + ' ' + score('opp'));
     render();
   }
+  // A foul stops the game clock (if one is running). Returns a note for the toast.
+  function btFoulClock() { if (!st().run) return ''; clockOp('stop'); return ' - clock stopped'; }
   function btLastShot() { return recent(function (x) { return x.team === 'us' && x.type === 'FG'; }, 25); }
   function btLastFD() { return recent(function (x) { return x.team === 'us' && x.type === 'FD' && x.player_id != null && x.tag !== 'rebound'; }, 60); }
   function btAnd1() { return recent(function (x, ev) { return x.team === 'us' && x.type === 'FG' && Number(x.made) === 1 && x.player_id != null &&
@@ -613,7 +622,7 @@
     if (ls) marks = '<div class="btmarks"><span class="hint">Last shot (' + esc(plabel(ls.player_id)) + ', optional):</span>' +
       M('r_open', 'Open', ls.rating === 'Open') + M('r_cont', 'Contested', ls.rating === 'Contested') +
       (Number(ls.made) === 1 ? '' : M('r_blk', 'Blocked', kids(ls.cid).some(function (k) { return k.type === 'BLK'; }))) + '</div>';
-    var acts = b.state === 'ball' ? A('drive', 'Drives') + A('post', 'Posts up') + A('2m', '2 ✓', 'mk') + A('3m', '3 ✓', 'mk') +
+    var acts = b.state === 'ball' ? A('drive', 'Drives') + A('post', 'Posts up') + A('2m', '2 ✓', 'mk') + A('3m', '3 ✓', 'mk') + A('a2', '2 ✓ + foul', 'mk') + A('a3', '3 ✓ + foul', 'mk') +
         A('2x', '2 ✗') + A('3x', '3 ✗') + A('pick', 'Pass picked off', 'bad') + A('defl', 'Deflected out, our ball') + A('to', 'Turnover (other)', 'bad') + A('fds', 'Fouled shooting') + A('fdn', 'Fouled') + A('held', 'Held ball (jump)') + A('their', 'Their ball')
       : b.state === 'tokind' ? Object.keys(TO_LBL).map(function (k) { return A('tk_' + k, TO_LBL[k].charAt(0).toUpperCase() + TO_LBL[k].slice(1), 'bad'); }).join('') + A('pickcancel', 'Cancel')
       : b.state === 'inbwho' ? A('pickskip', 'Not sure who', 'bad') + A('pickcancel', 'Cancel')
