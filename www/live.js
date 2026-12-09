@@ -409,7 +409,8 @@
       btSet({ state: 'ball', holder: id, since: now(), passFrom: null, drive: false });
     });
     S.btHow = 'dreb';
-    toast(plabel(id) + ' has the ball (' + (how === 'dreb' ? 'def rebound' : how === 'jump' ? 'jump ball' : how) + ')');
+    toast(plabel(id) + ' has the ball (' + (how === 'dreb' ? 'def rebound' : how === 'jump' ? 'jump ball' : how) + ')' +
+      (how === 'inbound' ? btStartClock() : ''));
   }
   function btAct(code) {
     var b = bt(), h = b.holder, quick = b.passFrom && (now() - (b.since || 0)) <= 3000;
@@ -565,6 +566,8 @@
     render();
   }
   // A foul stops the game clock (if one is running). Returns a note for the toast.
+  // An inbound touched in bounds starts the game clock (if it's stopped and has time left).
+  function btStartClock() { var r = clockRem(); if (st().run || (r != null && r <= 0)) return ''; clockOp('start'); return ' - clock started'; }
   function btFoulClock() { if (!st().run) return ''; clockOp('stop'); return ' - clock stopped'; }
   function btLastShot() { return recent(function (x) { return x.team === 'us' && x.type === 'FG'; }, 25); }
   function btLastFD() { return recent(function (x) { return x.team === 'us' && x.type === 'FD' && x.player_id != null && x.tag !== 'rebound'; }, 60); }
