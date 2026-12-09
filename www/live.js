@@ -193,7 +193,7 @@
       default: return;
     }
     S.flash = team + ':' + code;
-    toast(who + ' - ' + (ACTION_NAME[code] || code));
+    toast(who + ' - ' + (ACTION_NAME[code] || code) + (code === 'pf' || code === 'fd' || code === 'chg' ? btFoulClock() : ''));
   }
   var ACTION_NAME = { '2m': 'made 2', '2x': 'missed 2', '3m': 'made 3', '3x': 'missed 3', 'fm': 'made FT', 'fx': 'missed FT',
     reb: 'rebound', oreb: 'off rebound', dreb: 'def rebound', ast: 'assist', aa: 'assist attempt', blk: 'block', stl: 'steal',
