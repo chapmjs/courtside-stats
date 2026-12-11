@@ -19,6 +19,7 @@
     jobs: store.get('cs_jobs', { actions: true, shots: false, poss: false, clock: false, ball: false }),
     bt: null, btHow: 'dreb', btHist: [], btCids: null,
     view: store.get('cs_view', 'both'),
+    logSize: store.get('cs_btlogsize', 'full'),
     kbd: store.get('cs_kbd', !window.matchMedia('(pointer: coarse)').matches),
     sel: { us: 'T', opp: 'T' }, out: { us: null, opp: null }, more: { us: false, opp: false },
     shot: null, local: {}, confirmDel: null, flash: null, clockBase: null, seq: 0
@@ -576,8 +577,13 @@
   var BT_LOG = ['BLK', 'PAUSE', 'RESUME', 'PAINT', 'SCREEN', 'ADV', 'PEND', 'TIMEOUT', 'DEFL', 'PASS', 'TOUCH', 'DRIVE', 'POST', 'FG', 'FT', 'OREB', 'DREB', 'STL', 'TO', 'FD', 'AST', 'AST_ATT', 'JUMP'];
   function btLog(n) {
     var ev = events().filter(function (e) { return BT_LOG.indexOf(e.type) >= 0 && (e.team === 'us' || e.type === 'DREB' || e.type === 'BLK' || e.type === 'TIMEOUT' || e.type === 'PEND'); });
+    var size = S.logSize || 'full';
+    var sizes = '<span class="btlogsz">' + [['full', 'Full'], ['short', 'Short'], ['hide', 'Hide']].map(function (o) {
+      return '<button class="chip sm' + (size === o[0] ? ' on' : '') + '" data-btlogsz="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</span>';
+    if (size === 'hide') return '<div class="btlog small"><b>Log</b> ' + sizes + '</div>';
+    if (size === 'short') n = 3;
     ev = ev.slice(-n);
-    return '<div class="btlog"><b>Log</b> <span class="hint">newest first; seconds = time since the play before</span>' + ev.map(function (e, i) {
+    return '<div class="btlog' + (size === 'short' ? ' small' : '') + '"><b>Log</b> ' + sizes + ' <span class="hint">newest first; seconds = time since the play before</span>' + ev.map(function (e, i) {
       var gap = i > 0 && e.ts && ev[i - 1].ts ? ((e.ts - ev[i - 1].ts) / 1000).toFixed(1) + 's' : '';
       return '<div class="btl t-' + e.type.toLowerCase() + ' ' + e.team + (S.btEdit === e.cid ? ' sel' : '') + '" data-btlog="' + e.cid + '"><span class="g">' + gap + '</span>' + esc(describe(e)) + '</div>';
     }).reverse().join('') + (ev.length ? '' : '<div class="btl">Nothing yet.</div>') + '</div>';
@@ -789,7 +795,7 @@
 
   // ---------- events from the page ----------
   function onClick(ev) {
-    var t = ev.target.closest('[data-btp],[data-bta],[data-bthow],[data-btundo],[data-btto],[data-btend],[data-btpause],[data-btlog],[data-bted],[data-pick],[data-act],[data-more],[data-job],[data-view],[data-kbd],[data-undo],[data-del],[data-shooter],[data-sides],[data-poss],[data-fb],[data-delposs],[data-clock],[data-timeout],[data-jump],[data-fix],[data-sub],[data-addbtn]');
+    var t = ev.target.closest('[data-btp],[data-bta],[data-bthow],[data-btundo],[data-btto],[data-btend],[data-btpause],[data-btlog],[data-btlogsz],[data-bted],[data-pick],[data-act],[data-more],[data-job],[data-view],[data-kbd],[data-undo],[data-del],[data-shooter],[data-sides],[data-poss],[data-fb],[data-delposs],[data-clock],[data-timeout],[data-jump],[data-fix],[data-sub],[data-addbtn]');
     if (!t) return;
     var d = t.dataset;
     if (d.del === undefined && S.confirmDel) S.confirmDel = null;
@@ -800,6 +806,7 @@
     if (d.btto) { btTimeout(d.btto); return; }
     if (d.btend) { btEndPeriod(); return; }
     if (d.btpause) { btPause(); return; }
+    if (d.btlogsz) { S.logSize = d.btlogsz; store.set('cs_btlogsize', S.logSize); return render(); }
     if (d.btlog) { S.btEdit = S.btEdit === d.btlog ? null : d.btlog; S.btEditField = null; S.btConfirmDel = null; return render(); }
     if (d.bted) { btEditAct(d.bted); return; }
     if (d.pick) { var p = d.pick.split('|'); S.sel[p[0]] = p[1]; S._focusCmd = false; return render(); }
