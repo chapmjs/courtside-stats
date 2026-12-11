@@ -114,6 +114,8 @@
 .btedit .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
 .btl { cursor: pointer; } .btl.sel { background: #fff1cc; }
 .btlog { margin-top: 10px; border-top: 1px solid #e3e2de; padding-top: 6px; font-size: 14px; max-height: 260px; overflow-y: auto; }
+.btlog.small { max-height: none; }
+.btlogsz { display: inline-flex; gap: 4px; margin: 0 6px; vertical-align: middle; }
 .btlog .hint { font-weight: 400; color: #6b6a66; font-size: 12px; }
 .btl { padding: 3px 4px; border-bottom: 1px solid #f0efec; }
 .btl .g { display: inline-block; width: 58px; color: #6b6a66; font-variant-numeric: tabular-nums; }
